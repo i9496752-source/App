@@ -4,7 +4,7 @@ import Onyx from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
 import SearchReportAvatar from '@components/ReportActionAvatars/SearchReportAvatar';
 import {getDefaultWorkspaceAvatar, getIcons} from '@libs/ReportUtils';
-import {getSearchReportAvatarProps} from '@libs/SearchUIUtils';
+import {getSearchReportAvatarProps, mergeSearchPersonalDetails} from '@libs/SearchUIUtils';
 import type {AvatarSource} from '@libs/UserUtils';
 import initOnyxDerivedValues from '@userActions/OnyxDerived';
 import CONST from '@src/CONST';
@@ -437,6 +437,41 @@ describe('SearchReportAvatar', () => {
             expect(avatarType).toBe(CONST.REPORT_ACTION_AVATARS.TYPE.SINGLE);
             expect(parseSource(primaryAvatar?.source ?? '')).toBe(USER_AVATAR);
             expect(primaryAvatar?.type).toBe(CONST.ICON_TYPE_AVATAR);
+        });
+
+        it('keeps live avatar URLs when search snapshot personal details contain empty avatar values', () => {
+            const snapshotPersonalDetails = {
+                ...personalDetails,
+                [LOGGED_USER_ID]: {
+                    ...personalDetails[LOGGED_USER_ID],
+                    displayName: 'Hidden member',
+                    avatar: '',
+                    avatarThumbnail: '',
+                    fallbackIcon: '',
+                },
+            };
+            const mergedPersonalDetails = mergeSearchPersonalDetails(personalDetails, snapshotPersonalDetails);
+            const {primaryAvatar} = getSearchReportAvatarProps(expenseReport, formatPhoneNumber, mergedPersonalDetails, policy);
+
+            expect(mergedPersonalDetails[LOGGED_USER_ID]?.displayName).toBe('Hidden member');
+            expect(parseSource(primaryAvatar?.source ?? '')).toBe(USER_AVATAR);
+        });
+
+        it('keeps snapshot avatar precedence when search snapshot personal details contain a non-empty avatar value', () => {
+            const snapshotAvatar = 'https://example.com/snapshot-avatar.png';
+            const snapshotPersonalDetails = {
+                ...personalDetails,
+                [LOGGED_USER_ID]: {
+                    ...personalDetails[LOGGED_USER_ID],
+                    displayName: 'Hidden member',
+                    avatar: snapshotAvatar,
+                },
+            };
+            const mergedPersonalDetails = mergeSearchPersonalDetails(personalDetails, snapshotPersonalDetails);
+            const {primaryAvatar} = getSearchReportAvatarProps(expenseReport, formatPhoneNumber, mergedPersonalDetails, policy);
+
+            expect(mergedPersonalDetails[LOGGED_USER_ID]?.displayName).toBe('Hidden member');
+            expect(parseSource(primaryAvatar?.source ?? '')).toBe(snapshotAvatar);
         });
     });
 });

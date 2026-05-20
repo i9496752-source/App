@@ -2274,6 +2274,38 @@ function getSearchReportAvatarProps(
     };
 }
 
+function getSearchPersonalDetailsAvatarValue(snapshotValue: string | undefined, onyxValue: string | undefined): string | undefined {
+    if (snapshotValue === '' || snapshotValue === undefined) {
+        return onyxValue;
+    }
+    return snapshotValue;
+}
+
+function mergeSearchPersonalDetails(
+    onyxPersonalDetailsList: OnyxTypes.PersonalDetailsList | undefined,
+    snapshotPersonalDetailsList: OnyxTypes.PersonalDetailsList | undefined,
+): OnyxTypes.PersonalDetailsList {
+    const mergedPersonalDetails = {...(onyxPersonalDetailsList ?? {})};
+
+    for (const [accountID, snapshotPersonalDetails] of Object.entries(snapshotPersonalDetailsList ?? {})) {
+        const onyxPersonalDetails = onyxPersonalDetailsList?.[accountID];
+        if (!snapshotPersonalDetails || !onyxPersonalDetails) {
+            mergedPersonalDetails[accountID] = snapshotPersonalDetails;
+            continue;
+        }
+
+        mergedPersonalDetails[accountID] = {
+            ...onyxPersonalDetails,
+            ...snapshotPersonalDetails,
+            avatar: getSearchPersonalDetailsAvatarValue(snapshotPersonalDetails.avatar, onyxPersonalDetails.avatar),
+            avatarThumbnail: getSearchPersonalDetailsAvatarValue(snapshotPersonalDetails.avatarThumbnail, onyxPersonalDetails.avatarThumbnail),
+            fallbackIcon: getSearchPersonalDetailsAvatarValue(snapshotPersonalDetails.fallbackIcon, onyxPersonalDetails.fallbackIcon),
+        };
+    }
+
+    return mergedPersonalDetails;
+}
+
 /**
  * Returns the action that can be taken on a given transaction or report
  *
@@ -2721,7 +2753,7 @@ function getReportSections({
     const reportIDToTransactions: Record<string, TransactionReportGroupListItemType> = {};
 
     const orderedKeys: string[] = [...reportKeys, ...transactionKeys];
-    const mergedPersonalDetails = {...(onyxPersonalDetailsList ?? {}), ...(data.personalDetailsList ?? {})};
+    const mergedPersonalDetails = mergeSearchPersonalDetails(onyxPersonalDetailsList, data.personalDetailsList);
 
     for (const key of orderedKeys) {
         if (isReportEntry(key) && (data[key].type === CONST.REPORT.TYPE.IOU || data[key].type === CONST.REPORT.TYPE.EXPENSE || data[key].type === CONST.REPORT.TYPE.INVOICE)) {
@@ -5995,6 +6027,7 @@ export {
     shouldShowDeleteOption,
     getToFieldValueForTransaction,
     getSearchReportAvatarProps,
+    mergeSearchPersonalDetails,
     isTodoSearch,
     getActiveGroupSearchHashes,
     adjustTimeRangeToDateFilters,

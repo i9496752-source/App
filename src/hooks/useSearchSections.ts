@@ -1,4 +1,6 @@
 import type {OnyxEntry} from 'react-native-onyx';
+// eslint-disable-next-line no-restricted-imports -- Search snapshots can contain partial personal details; avatars need the live Onyx value.
+import {useOnyx as originalUseOnyx} from 'react-native-onyx';
 import {selectFilteredReportActions} from '@libs/ReportUtils';
 import {getSections, getSortedSections} from '@libs/SearchUIUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -25,6 +27,7 @@ function useSearchSections(): UseSearchSectionsResult {
     const {localeCompare, formatPhoneNumber, translate} = useLocalize();
     const isActionLoadingSet = useActionLoadingReportIDs();
     const {convertToDisplayString} = useCurrencyListActions();
+    const [onyxPersonalDetailsList] = originalUseOnyx(ONYXKEYS.PERSONAL_DETAILS_LIST);
 
     const [exportReportActions] = useOnyx(ONYXKEYS.COLLECTION.REPORT_ACTIONS, {
         selector: selectFilteredReportActions,
@@ -63,6 +66,7 @@ function useSearchSections(): UseSearchSectionsResult {
             cardFeeds,
             allReportMetadata,
             conciergeReportID,
+            onyxPersonalDetailsList,
             reportAttributesDerivedValue,
             convertToDisplayString,
         });

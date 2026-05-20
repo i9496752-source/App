@@ -1,12 +1,21 @@
 import {renderHook} from '@testing-library/react-native';
+// eslint-disable-next-line no-restricted-imports -- The mock needs the original Onyx module shape while replacing only useOnyx.
+import type * as ReactNativeOnyx from 'react-native-onyx';
 import useSearchSections from '@hooks/useSearchSections';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 
 const onyxData: Record<string, unknown> = {};
+const liveOnyxData: Record<string, unknown> = {};
 
 const mockUseOnyx = jest.fn((key: string, options?: {selector?: (value: unknown) => unknown}) => {
     const value = onyxData[key];
+    const selectedValue = options?.selector ? options.selector(value as never) : value;
+    return [selectedValue];
+});
+
+const mockOriginalUseOnyx = jest.fn((key: string, options?: {selector?: (value: unknown) => unknown}) => {
+    const value = liveOnyxData[key];
     const selectedValue = options?.selector ? options.selector(value as never) : value;
     return [selectedValue];
 });
@@ -15,6 +24,22 @@ jest.mock('@hooks/useOnyx', () => ({
     __esModule: true,
     default: (key: string, options?: {selector?: (value: unknown) => unknown}) => mockUseOnyx(key, options),
 }));
+
+jest.mock('react-native-onyx', () => {
+    const actual = jest.requireActual<typeof ReactNativeOnyx>('react-native-onyx');
+
+    return {
+        __esModule: true,
+        ...actual,
+        default: {
+            ...actual.default,
+            connect: jest.fn(),
+            connectWithoutView: jest.fn(),
+            disconnect: jest.fn(),
+        },
+        useOnyx: (key: string, options?: {selector?: (value: unknown) => unknown}) => mockOriginalUseOnyx(key, options),
+    };
+});
 
 jest.mock('@hooks/useLocalize', () => ({
     __esModule: true,
@@ -54,7 +79,11 @@ describe('useSearchSections', () => {
         for (const key of Object.keys(onyxData)) {
             delete onyxData[key];
         }
+        for (const key of Object.keys(liveOnyxData)) {
+            delete liveOnyxData[key];
+        }
         mockUseOnyx.mockClear();
+        mockOriginalUseOnyx.mockClear();
         mockGetSortedSections.mockReset();
         mockGetSortedSections.mockReturnValue([]);
         mockGetSections.mockReset();
@@ -77,6 +106,23 @@ describe('useSearchSections', () => {
 
             expect(mockGetSortedSections).toHaveBeenCalled();
             expect(result.current.allReports).toEqual(['1', '2']);
+        });
+
+        it('passes live personal details to getSections', () => {
+            const accountID = '1';
+            const livePersonalDetails = {[accountID]: {accountID: 1, displayName: 'Test User', avatar: 'https://example.com/avatar.png'}};
+            liveOnyxData[ONYXKEYS.PERSONAL_DETAILS_LIST] = livePersonalDetails;
+            onyxData[ONYXKEYS.REPORT_NAVIGATION_LAST_SEARCH_QUERY] = {
+                queryJSON: {hash: '123', type: CONST.SEARCH.DATA_TYPES.EXPENSE_REPORT, status: CONST.SEARCH.STATUS.EXPENSE.ALL},
+            };
+            onyxData[`${ONYXKEYS.COLLECTION.SNAPSHOT}123`] = {
+                data: {reports: {}},
+                search: {isLoading: false},
+            };
+
+            renderHook(() => useSearchSections());
+
+            expect(mockGetSections).toHaveBeenCalledWith(expect.objectContaining({onyxPersonalDetailsList: livePersonalDetails}));
         });
 
         it('filters out pending delete reports from results', () => {
